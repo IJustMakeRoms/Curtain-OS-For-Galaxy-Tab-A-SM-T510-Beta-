@@ -6,6 +6,7 @@ on:
 env:
   GH: "https://github.com"
   GL: "https://gitlab.com"
+  GIT_TERMINAL_PROMPT: "0"
 
 jobs:
   build-twrp:
@@ -84,8 +85,19 @@ jobs:
           mkdir -p ~/curtain_rom && cd ~/curtain_rom
           repo init --depth=1 --git-lfs -u "${GH}/LineageOS/android.git" -b lineage-19.1
           repo sync -c --no-clone-bundle --no-tags -j$(nproc)
+
+          # Clone SM-T510 Device & Kernel Trees
           git clone --depth=1 "${GH}/gta3xlwifi-dev/device_samsung_gta3xlwifi.git" -b lineage-19.1 device/samsung/gta3xlwifi
           git clone --depth=1 "${GH}/gta3xlwifi-dev/android_kernel_gta3xlwifi.git" kernel/samsung/gta3xlwifi
+
+          # Remove broken vendorsetup.sh and clone official LineageOS Exynos hardware repos
+          rm -f device/samsung/gta3xlwifi/vendorsetup.sh
+          git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung.git" -b lineage-19.1 hardware/samsung || true
+          git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung_slsi-linaro_config.git" -b lineage-19.1 hardware/samsung_slsi-linaro/config || true
+          git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung_slsi-linaro_exynos.git" -b lineage-19.1 hardware/samsung_slsi-linaro/exynos || true
+          git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung_slsi-linaro_exynos5.git" -b lineage-19.1 hardware/samsung_slsi-linaro/exynos5 || true
+          git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung_slsi-linaro_openmax.git" -b lineage-19.1 hardware/samsung_slsi-linaro/openmax || true
+          git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung_slsi-linaro_interfaces.git" -b lineage-19.1 hardware/samsung_slsi-linaro/interfaces || true
 
       - name: Integrate Google Apps (MindTheGapps)
         run: |
