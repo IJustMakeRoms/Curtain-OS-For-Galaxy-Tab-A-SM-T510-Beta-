@@ -99,7 +99,7 @@ jobs:
           cd ~/curtain_rom
           sed -i 's/LineageOS/Curtain OS/g' vendor/lineage/config/version.mk || true
           mkdir -p vendor/lineage/bootanimation
-          cp "$GITHUB_WORKSPACE/custom/bootanimation.zip" vendor/lineage/bootanimation/bootanimation.zip
+cp "$GITHUB_WORKSPACE/.github/workflows/custom/bootanimation.zip" vendor/lineage/bootanimation/bootanimation.zip
 
       - name: Compile Curtain OS ROM ZIP
         run: |
