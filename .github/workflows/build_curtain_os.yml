@@ -3,6 +3,10 @@ name: Build Curtain OS & TWRP for SM-T510 (gta3xlwifi)
 on:
   workflow_dispatch:
 
+env:
+  GH: "https://github.com"
+  GL: "https://gitlab.com"
+
 jobs:
   build-twrp:
     runs-on: ubuntu-latest
@@ -32,9 +36,9 @@ jobs:
       - name: Sync TWRP Minimal Manifest & SM-T510 Device Tree
         run: |
           mkdir -p ~/twrp && cd ~/twrp
-          repo init --depth=1 -u "https://github.com" -b twrp-11
+          repo init --depth=1 -u "${GH}/minimal-manifest-twrp/platform_manifest_twrp_aosp.git" -b twrp-11
           repo sync -c --no-clone-bundle --no-tags -j$(nproc)
-          git clone --depth=1 "https://github.com" -b twrp-11 device/samsung/gta3xlwifi
+          git clone --depth=1 "${GH}/gta3xlwifi-dev/android_device_samsung_gta3xlwifi_twrp.git" -b twrp-11 device/samsung/gta3xlwifi
 
       - name: Compile TWRP Recovery Image
         run: |
@@ -78,15 +82,15 @@ jobs:
       - name: Sync LineageOS & SM-T510 Trees
         run: |
           mkdir -p ~/curtain_rom && cd ~/curtain_rom
-          repo init --depth=1 --git-lfs -u "https://github.com" -b lineage-19.1
+          repo init --depth=1 --git-lfs -u "${GH}/LineageOS/android.git" -b lineage-19.1
           repo sync -c --no-clone-bundle --no-tags -j$(nproc)
-          git clone --depth=1 "https://github.com" -b lineage-19.1 device/samsung/gta3xlwifi
-          git clone --depth=1 "https://github.com" kernel/samsung/gta3xlwifi
+          git clone --depth=1 "${GH}/gta3xlwifi-dev/device_samsung_gta3xlwifi.git" -b lineage-19.1 device/samsung/gta3xlwifi
+          git clone --depth=1 "${GH}/gta3xlwifi-dev/android_kernel_gta3xlwifi.git" kernel/samsung/gta3xlwifi
 
       - name: Integrate Google Apps (MindTheGapps)
         run: |
           cd ~/curtain_rom
-          git clone --depth=1 "https://gitlab.com" -b sigma vendor/gapps
+          git clone --depth=1 "${GL}/MindTheGapps/vendor_gapps.git" -b sigma vendor/gapps
 
       - name: Apply Curtain OS Branding & Falling-Curtain Boot Animation
         run: |
