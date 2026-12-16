@@ -33,7 +33,7 @@ jobs:
       - name: Sync TWRP Minimal Manifest & SM-T510 Device Tree
         run: |
           mkdir -p ~/twrp && cd ~/twrp
-          repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-11 -m twrp-default.xml
+          repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-11
           repo sync -c --no-clone-bundle --no-tags -j$(nproc)
           
           # Clone SM-T510 (gta3xlwifi) TWRP Device Tree
@@ -82,7 +82,7 @@ jobs:
       - name: Sync LineageOS & SM-T510 Trees
         run: |
           mkdir -p ~/curtain_rom && cd ~/curtain_rom
-          repo init --depth=1 --git-lfs -u https://github.com/LineageOS/android.git -b lineage-19.1
+          repo init --depth=1 --git-lfs -u https://github.com -b lineage-19.1
           repo sync -c --no-clone-bundle --no-tags -j$(nproc)
 
           # Clone SM-T510 (gta3xlwifi) Device & Kernel Trees
