@@ -19,9 +19,10 @@ jobs:
       - name: Install Build Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y git-core gnupg flex bison build-essential zip curl zlib1g-dev \
+          sudo apt-get install -y git-core git-lfs gnupg flex bison build-essential zip curl zlib1g-dev \
             libc6-dev-i386 x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev \
             libxml2-utils xsltproc unzip fontconfig python3 repo ccache
+          git lfs install
 
       - name: Configure Git
         run: |
@@ -32,7 +33,7 @@ jobs:
       - name: Sync TWRP Minimal Manifest & SM-T510 Device Tree
         run: |
           mkdir -p ~/twrp && cd ~/twrp
-          repo init --depth=1 -u https://github.com -b twrp-11
+          repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-11 -m twrp-default.xml
           repo sync -c --no-clone-bundle --no-tags -j$(nproc)
           
           # Clone SM-T510 (gta3xlwifi) TWRP Device Tree
@@ -67,9 +68,10 @@ jobs:
       - name: Install Build Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y git-core gnupg flex bison build-essential zip curl zlib1g-dev \
+          sudo apt-get install -y git-core git-lfs gnupg flex bison build-essential zip curl zlib1g-dev \
             libc6-dev-i386 x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev \
             libxml2-utils xsltproc unzip fontconfig python3 repo ccache
+          git lfs install
 
       - name: Configure Git
         run: |
@@ -80,13 +82,12 @@ jobs:
       - name: Sync LineageOS & SM-T510 Trees
         run: |
           mkdir -p ~/curtain_rom && cd ~/curtain_rom
-          repo init --depth=1 -u https://github.com -b lineage-19.1
+          repo init --depth=1 --git-lfs -u https://github.com/LineageOS/android.git -b lineage-19.1
           repo sync -c --no-clone-bundle --no-tags -j$(nproc)
 
-          # Clone SM-T510 (gta3xlwifi) Device, Kernel & Exynos7904 Platform Trees
+          # Clone SM-T510 (gta3xlwifi) Device & Kernel Trees
           git clone --depth=1 https://github.com -b lineage-19.1 device/samsung/gta3xlwifi
           git clone --depth=1 https://github.com kernel/samsung/gta3xlwifi
-          git clone --depth=1 https://github.com device/samsung/exynos7904-platform
 
       - name: Integrate Google Apps (MindTheGapps)
         run: |
