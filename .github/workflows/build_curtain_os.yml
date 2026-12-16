@@ -4,7 +4,6 @@ on:
   workflow_dispatch:
 
 jobs:
-  # JOB 1: Build Custom TWRP Recovery for SM-T510
   build-twrp:
     runs-on: ubuntu-latest
     steps:
@@ -21,7 +20,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git-core git-lfs gnupg flex bison build-essential zip curl zlib1g-dev \
             libc6-dev-i386 x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev \
-            libxml2-utils xsltproc unzip fontconfig python3 repo ccache
+            libxml2-utils xsltproc unzip fontconfig python3 python-is-python3 m4 cpio repo ccache
           git lfs install
 
       - name: Configure Git
@@ -33,11 +32,9 @@ jobs:
       - name: Sync TWRP Minimal Manifest & SM-T510 Device Tree
         run: |
           mkdir -p ~/twrp && cd ~/twrp
-          repo init --depth=1 -u https://github.com -b twrp-11
+          repo init --depth=1 -u "https://github.com" -b twrp-11
           repo sync -c --no-clone-bundle --no-tags -j$(nproc)
-          
-          # Clone SM-T510 (gta3xlwifi) TWRP Device Tree
-          git clone --depth=1 https://github.com -b twrp-11 device/samsung/gta3xlwifi
+          git clone --depth=1 "https://github.com" -b twrp-11 device/samsung/gta3xlwifi
 
       - name: Compile TWRP Recovery Image
         run: |
@@ -53,7 +50,6 @@ jobs:
           name: Curtain-OS-TWRP-SM-T510
           path: ~/twrp/out/target/product/gta3xlwifi/recovery.img
 
-  # JOB 2: Build Curtain OS ROM + Google Apps for SM-T510
   build-rom:
     runs-on: ubuntu-latest
     steps:
@@ -70,7 +66,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git-core git-lfs gnupg flex bison build-essential zip curl zlib1g-dev \
             libc6-dev-i386 x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev \
-            libxml2-utils xsltproc unzip fontconfig python3 repo ccache
+            libxml2-utils xsltproc unzip fontconfig python3 python-is-python3 m4 cpio repo ccache
           git lfs install
 
       - name: Configure Git
@@ -82,24 +78,26 @@ jobs:
       - name: Sync LineageOS & SM-T510 Trees
         run: |
           mkdir -p ~/curtain_rom && cd ~/curtain_rom
-          repo init --depth=1 --git-lfs -u https://github.com -b lineage-19.1
+          repo init --depth=1 --git-lfs -u "https://github.com" -b lineage-19.1
           repo sync -c --no-clone-bundle --no-tags -j$(nproc)
-
-          # Clone SM-T510 (gta3xlwifi) Device & Kernel Trees
-          git clone --depth=1 https://github.com -b lineage-19.1 device/samsung/gta3xlwifi
-          git clone --depth=1 https://github.com kernel/samsung/gta3xlwifi
+          git clone --depth=1 "https://github.com" -b lineage-19.1 device/samsung/gta3xlwifi
+          git clone --depth=1 "https://github.com" kernel/samsung/gta3xlwifi
 
       - name: Integrate Google Apps (MindTheGapps)
         run: |
           cd ~/curtain_rom
-          git clone --depth=1 https://gitlab.com -b sigma vendor/gapps
+          git clone --depth=1 "https://gitlab.com" -b sigma vendor/gapps
 
       - name: Apply Curtain OS Branding & Falling-Curtain Boot Animation
         run: |
           cd ~/curtain_rom
           sed -i 's/LineageOS/Curtain OS/g' vendor/lineage/config/version.mk || true
           mkdir -p vendor/lineage/bootanimation
-cp "$GITHUB_WORKSPACE/.github/workflows/custom/bootanimation.zip" vendor/lineage/bootanimation/bootanimation.zip
+          if [ -f "$GITHUB_WORKSPACE/custom/bootanimation.zip" ]; then
+            cp "$GITHUB_WORKSPACE/custom/bootanimation.zip" vendor/lineage/bootanimation/bootanimation.zip
+          elif [ -f "$GITHUB_WORKSPACE/.github/workflows/custom/bootanimation.zip" ]; then
+            cp "$GITHUB_WORKSPACE/.github/workflows/custom/bootanimation.zip" vendor/lineage/bootanimation/bootanimation.zip
+          fi
 
       - name: Compile Curtain OS ROM ZIP
         run: |
