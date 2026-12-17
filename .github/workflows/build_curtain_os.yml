@@ -1,4 +1,4 @@
-name: Build Curtain OS (SM-T510, TWRP & PC Emulator)
+name: Build Curtain OS (SM-T510 & TWRP)
 
 on:
   workflow_dispatch:
@@ -6,12 +6,12 @@ on:
       build_target:
         description: 'Select what to compile'
         required: true
-        default: 'sm-t510-only'
+        default: 'all'
         type: choice
         options:
-          - sm-t510-only
-          - emulator-only
           - all
+          - rom-only
+          - twrp-only
 
 env:
   GH: "https://github.com"
@@ -21,7 +21,7 @@ env:
 jobs:
   # JOB 1: Build Custom TWRP Recovery for SM-T510
   build-twrp:
-    if: github.event.inputs.build_target == 'sm-t510-only' || github.event.inputs.build_target == 'all'
+    if: github.event.inputs.build_target == 'all' || github.event.inputs.build_target == 'twrp-only'
     runs-on: ubuntu-latest
     container:
       image: ubuntu:22.04
@@ -71,7 +71,7 @@ jobs:
 
   # JOB 2: Build Curtain OS ROM (Standalone, 3D Rounded Square Icons, Custom Wallpaper) for SM-T510
   build-rom:
-    if: github.event.inputs.build_target == 'sm-t510-only' || github.event.inputs.build_target == 'all'
+    if: github.event.inputs.build_target == 'all' || github.event.inputs.build_target == 'rom-only'
     runs-on: ubuntu-latest
     container:
       image: ubuntu:22.04
@@ -175,90 +175,3 @@ jobs:
         with:
           name: Curtain-OS-ROM-SM-T510
           path: ~/curtain_rom/out/target/product/gta3xlwifi/lineage-*.zip
-
-
-  # JOB 3: Build x86_64 PC Emulator Images
-  build-emulator:
-    if: github.event.inputs.build_target == 'emulator-only' || github.event.inputs.build_target == 'all'
-    runs-on: ubuntu-latest
-    container:
-      image: ubuntu:22.04
-    steps:
-      - name: Install Base Container Tools
-        run: |
-          apt-get update && apt-get install -y sudo curl ca-certificates git
-
-      - name: Checkout Curtain OS Custom Assets
-        uses: actions/checkout@v4
-
-      - name: Install Build Dependencies
-        run: |
-          sudo DEBIAN_FRONTEND=noninteractive apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            git-core git-lfs gnupg flex bison build-essential zip curl zlib1g-dev \
-            libc6-dev-i386 x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev \
-            libxml2-utils xsltproc unzip fontconfig python3 python-is-python3 m4 cpio repo ccache imagemagick
-          git lfs install
-
-      - name: Configure Git
-        run: |
-          git config --global user.name "CurtainOS-Builder"
-          git config --global user.email "builder@curtainos.local"
-          git config --global color.ui false
-
-      - name: Sync LineageOS Source for Emulator
-        run: |
-          mkdir -p ~/curtain_emu && cd ~/curtain_emu
-          repo init --depth=1 --git-lfs -u "${GH}/LineageOS/android.git" -b lineage-19.1
-          repo sync -c --no-clone-bundle --no-tags -j$(nproc)
-
-      - name: Apply Curtain OS Branding, 3D Icons, Wallpaper & Boot Animation
-        run: |
-          cd ~/curtain_emu
-          sed -i 's/LineageOS/Curtain OS/g' vendor/lineage/config/version.mk || true
-
-          ICON_MASK="M 50,0 L 76,0 C 92,0 100,8 100,24 L 100,76 C 100,92 92,100 76,100 L 24,100 C 8,100 0,92 0,76 L 0,24 C 0,8 8,0 24,0 Z"
-          sed -i "s|<string name=\"config_icon_mask\" translatable=\"false\">.*</string>|<string name=\"config_icon_mask\" translatable=\"false\">${ICON_MASK}</string>|g" \
-            frameworks/base/core/res/res/values/config.xml
-
-          find packages/apps -type f \( -name "ic_launcher.png" -o -name "ic_launcher_foreground.png" \) | while read -r icon; do
-            W=$(identify -format "%w" "$icon" 2>/dev/null || echo 0)
-            if [ "$W" -ge 72 ]; then
-              BEVEL=$((W / 14))
-              [ "$BEVEL" -lt 4 ] && BEVEL=4
-              convert "$icon" \
-                \( +clone -alpha extract -blur 0x${BEVEL} -shade 135x45 -normalize -sigmoidal-contrast 5,50% \) \
-                -compose HardLight -composite \
-                \( +clone -background black -shadow 65x${BEVEL}+0+${BEVEL} \) \
-                +swap -background none -layers merge +repage \
-                -resize "${W}x${W}!" "$icon" || true
-            fi
-          done
-
-          convert -size 1920x1920 xc:"#121212" -gravity center -fill "#FFFFFF" -pointsize 72 -annotate 0 "Change This Via Settings" /tmp/curtain_wallpaper.jpg
-          find frameworks/base/core/res vendor/lineage -name "default_wallpaper.*" -exec cp /tmp/curtain_wallpaper.jpg {} \;
-          rm -f /tmp/curtain_wallpaper.jpg
-
-          mkdir -p vendor/lineage/bootanimation
-          if [ -f "$GITHUB_WORKSPACE/custom/bootanimation.zip" ]; then
-            cp "$GITHUB_WORKSPACE/custom/bootanimation.zip" vendor/lineage/bootanimation/bootanimation.zip
-          elif [ -f "$GITHUB_WORKSPACE/.github/workflows/custom/bootanimation.zip" ]; then
-            cp "$GITHUB_WORKSPACE/.github/workflows/custom/bootanimation.zip" vendor/lineage/bootanimation/bootanimation.zip
-          fi
-
-      - name: Compile x86_64 Emulator Images
-        run: |
-          cd ~/curtain_emu
-          source build/envsetup.sh
-          lunch lineage_x86_64-userdebug
-          mka systemimage vendorimage ramdisk -j4
-
-      - name: Upload Windows Emulator Images
-        uses: actions/upload-artifact@v4
-        with:
-          name: Curtain-OS-Windows-Emulator-x86_64
-          path: |
-            ~/curtain_emu/out/target/product/generic_x86_64/system.img
-            ~/curtain_emu/out/target/product/generic_x86_64/vendor.img
-            ~/curtain_emu/out/target/product/generic_x86_64/ramdisk.img
-          if-no-files-found: warn
