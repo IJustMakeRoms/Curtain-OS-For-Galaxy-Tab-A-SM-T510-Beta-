@@ -34,8 +34,9 @@ jobs:
 
       - name: Install Build Dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y git-core git-lfs gnupg flex bison build-essential zip curl zlib1g-dev \
+          sudo DEBIAN_FRONTEND=noninteractive apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git-core git-lfs gnupg flex bison build-essential zip curl zlib1g-dev \
             libc6-dev-i386 x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev \
             libxml2-utils xsltproc unzip fontconfig python3 python-is-python3 m4 cpio repo ccache
           git lfs install
@@ -82,8 +83,9 @@ jobs:
 
       - name: Install Build Dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y git-core git-lfs gnupg flex bison build-essential zip curl zlib1g-dev \
+          sudo DEBIAN_FRONTEND=noninteractive apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git-core git-lfs gnupg flex bison build-essential zip curl zlib1g-dev \
             libc6-dev-i386 x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev \
             libxml2-utils xsltproc unzip fontconfig python3 python-is-python3 m4 cpio repo ccache
           git lfs install
@@ -100,17 +102,19 @@ jobs:
           repo init --depth=1 --git-lfs -u "${GH}/LineageOS/android.git" -b lineage-19.1
           repo sync -c --no-clone-bundle --no-tags -j$(nproc)
 
+          # Clone SM-T510 Device Tree & Kernel
           git clone --depth=1 "${GH}/gta3xlwifi-dev/device_samsung_gta3xlwifi.git" -b lineage-19.1 device/samsung/gta3xlwifi
-          git clone --depth=1 "${GH}/gta3xlwifi-dev/vendor_samsung_gta3xlwifi.git" -b lineage-19.1 vendor/samsung/gta3xlwifi
-          git clone --depth=1 "${GH}/gta3xlwifi-dev/android_kernel_gta3xlwifi.git" -b lineage-19.1 kernel/samsung/gta3xlwifi
+          git clone --depth=1 "${GH}/gta3xlwifi-dev/android_kernel_gta3xlwifi.git" kernel/samsung/gta3xlwifi
 
-          rm -f device/samsung/gta3xlwifi/vendorsetup.sh
-          git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung.git" -b lineage-19.1 hardware/samsung || true
-          git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung_slsi-linaro_config.git" -b lineage-19.1 hardware/samsung_slsi-linaro/config || true
-          git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung_slsi-linaro_exynos.git" -b lineage-19.1 hardware/samsung_slsi-linaro/exynos || true
-          git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung_slsi-linaro_exynos5.git" -b lineage-19.1 hardware/samsung_slsi-linaro/exynos5 || true
-          git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung_slsi-linaro_openmax.git" -b lineage-19.1 hardware/samsung_slsi-linaro/openmax || true
-          git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung_slsi-linaro_interfaces.git" -b lineage-19.1 hardware/samsung_slsi-linaro/interfaces || true
+          # Clone gta3xlwifi Vendor Blobs into vendor/samsung/gta3xlwifi
+          git clone --depth=1 "${GH}/exynos5420/proprietary_vendor_samsung.git" /tmp/vendor_samsung
+          mkdir -p vendor/samsung
+          cp -r /tmp/vendor_samsung/gta3xlwifi vendor/samsung/gta3xlwifi
+          rm -rf /tmp/vendor_samsung
+
+          # Remove existing system/bpf and system/netd so vendorsetup.sh can clone the Exynos eBPF-patched versions
+          rm -rf system/bpf system/netd
+          bash device/samsung/gta3xlwifi/vendorsetup.sh
 
           # Fix missing AndroidProducts.mk so lunch finds lineage_gta3xlwifi
           cat << 'EOF' > device/samsung/gta3xlwifi/AndroidProducts.mk
@@ -166,8 +170,9 @@ jobs:
 
       - name: Install Build Dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y git-core git-lfs gnupg flex bison build-essential zip curl zlib1g-dev \
+          sudo DEBIAN_FRONTEND=noninteractive apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git-core git-lfs gnupg flex bison build-essential zip curl zlib1g-dev \
             libc6-dev-i386 x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev \
             libxml2-utils xsltproc unzip fontconfig python3 python-is-python3 m4 cpio repo ccache
           git lfs install
