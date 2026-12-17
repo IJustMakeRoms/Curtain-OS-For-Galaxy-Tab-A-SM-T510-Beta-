@@ -101,7 +101,8 @@ jobs:
           repo sync -c --no-clone-bundle --no-tags -j$(nproc)
 
           git clone --depth=1 "${GH}/gta3xlwifi-dev/device_samsung_gta3xlwifi.git" -b lineage-19.1 device/samsung/gta3xlwifi
-          git clone --depth=1 "${GH}/gta3xlwifi-dev/android_kernel_gta3xlwifi.git" kernel/samsung/gta3xlwifi
+          git clone --depth=1 "${GH}/gta3xlwifi-dev/vendor_samsung_gta3xlwifi.git" -b lineage-19.1 vendor/samsung/gta3xlwifi
+          git clone --depth=1 "${GH}/gta3xlwifi-dev/android_kernel_gta3xlwifi.git" -b lineage-19.1 kernel/samsung/gta3xlwifi
 
           rm -f device/samsung/gta3xlwifi/vendorsetup.sh
           git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung.git" -b lineage-19.1 hardware/samsung || true
@@ -123,7 +124,7 @@ jobs:
       - name: Integrate Google Apps (MindTheGapps)
         run: |
           cd ~/curtain_rom
-          git clone --depth=1 "${GL}/MindTheGapps/vendor_gapps.git" -b sigma vendor/gapps
+          git clone --depth=1 "${GL}/MindTheGapps/vendor_gapps.git" -b 12.1 vendor/gapps
 
       - name: Apply Curtain OS Branding & Falling-Curtain Boot Animation
         run: |
