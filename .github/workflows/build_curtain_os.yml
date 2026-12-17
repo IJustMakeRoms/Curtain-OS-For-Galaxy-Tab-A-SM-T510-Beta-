@@ -68,7 +68,7 @@ jobs:
           name: Curtain-OS-TWRP-SM-T510
           path: ~/twrp/out/target/product/gta3xlwifi/recovery.img
 
-  # JOB 2: Build Curtain OS ROM + Google Apps for SM-T510
+  # JOB 2: Build Curtain OS ROM (Standalone, No Built-in GApps) for SM-T510
   build-rom:
     if: github.event.inputs.build_target == 'sm-t510-only' || github.event.inputs.build_target == 'all'
     runs-on: ubuntu-latest
@@ -125,11 +125,6 @@ jobs:
               lineage_gta3xlwifi-eng
           EOF
 
-      - name: Integrate Google Apps (MindTheGapps)
-        run: |
-          cd ~/curtain_rom
-          git clone --depth=1 "${GL}/MindTheGapps/vendor_gapps.git" -b 12.1 vendor/gapps
-
       - name: Apply Curtain OS Branding & Falling-Curtain Boot Animation
         run: |
           cd ~/curtain_rom
@@ -145,7 +140,6 @@ jobs:
         run: |
           cd ~/curtain_rom
           source build/envsetup.sh
-          export WITH_GMS=true
           lunch lineage_gta3xlwifi-userdebug
           mka bacon -j$(nproc)
 
