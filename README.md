@@ -1,63 +1,212 @@
-# Curtain OS for Samsung Galaxy Tab A 10.1 (SM-T510 / gta3xlwifi)
+name: Build Curtain OS (SM-T510, TWRP & PC Emulator)
 
-Custom Android build featuring **Google Apps (GApps)**, **TWRP Recovery**, and a custom gold-and-yellow falling-curtain boot animation.
+on:
+  workflow_dispatch:
+    inputs:
+      build_target:
+        description: 'Select what to compile'
+        required: true
+        default: 'sm-t510-only'
+        type: choice
+        options:
+          - sm-t510-only
+          - emulator-only
+          - all
 
----
+env:
+  GH: "https://github.com"
+  GL: "https://gitlab.com"
+  GIT_TERMINAL_PROMPT: "0"
 
-## Required Windows Flashing Tools
-Download these tools on your Windows PC before flashing:
+jobs:
+  # JOB 1: Build Custom TWRP Recovery for SM-T510
+  build-twrp:
+    if: github.event.inputs.build_target == 'sm-t510-only' || github.event.inputs.build_target == 'all'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Curtain OS Custom Assets
+        uses: actions/checkout@v4
 
-* **Samsung Android USB Drivers:** https://samsung.com
-* **Odin3 Flashing Tool (v3.14.4):** https://xdaforums.com
-* **7-Zip (to pack `recovery.img` into `recovery.tar`):** https://7-zip.org
+      - name: Free Up Disk Space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
+          docker system prune -af || true
 
----
+      - name: Install Build Dependencies
+        run: |
+          sudo DEBIAN_FRONTEND=noninteractive apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git-core git-lfs gnupg flex bison build-essential zip curl zlib1g-dev \
+            libc6-dev-i386 x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev \
+            libxml2-utils xsltproc unzip fontconfig python3 python-is-python3 m4 cpio repo ccache
+          git lfs install
 
-## Installation Guide & Compatibility (SM-T510)
+      - name: Configure Git
+        run: |
+          git config --global user.name "CurtainOS-Builder"
+          git config --global user.email "builder@curtainos.local"
+          git config --global color.ui false
 
-> **Warning:** Unlocking the bootloader and flashing a custom ROM will **wipe all data** on your tablet. Back up your files first and charge to at least **60%**.
+      - name: Sync TWRP Minimal Manifest & SM-T510 Device Tree
+        run: |
+          mkdir -p ~/twrp && cd ~/twrp
+          repo init --depth=1 -u "${GH}/minimal-manifest-twrp/platform_manifest_twrp_aosp.git" -b twrp-11
+          repo sync -c --no-clone-bundle --no-tags -j$(nproc)
+          git clone --depth=1 "${GH}/gta3xlwifi-dev/android_device_samsung_gta3xlwifi_twrp.git" -b twrp-11 device/samsung/gta3xlwifi
 
-### What Works & What Doesn't After Installing
+      - name: Compile TWRP Recovery Image
+        run: |
+          cd ~/twrp
+          export ALLOW_MISSING_DEPENDENCIES=true
+          source build/envsetup.sh
+          lunch twrp_gta3xlwifi-eng
+          mka recoveryimage -j$(nproc)
 
-**✅ What Works:**
-* **Display & Touch:** Full 1200×1920 screen resolution, multi-touch, and brightness control.
-* **Wi-Fi & Bluetooth:** 2.4 GHz & 5 GHz Wi-Fi and Bluetooth audio/accessories (requires latest Samsung Android 11 stock firmware underneath).
-* **Audio & Speakers:** Stereo speakers, 3.5mm headphone jack, and microphone.
-* **Cameras & Sensors:** Front/rear cameras, auto-rotate, and ambient light sensor.
-* **Google Apps & Setup Wizard:** Full Google Setup Wizard on first boot, Google Account sign-in, Play Store, YouTube, Gmail, and Chrome.
-* **Battery & Charging:** USB-C charging and battery percentage tracking.
-* **Curtain OS Customizations:** Custom gold-and-yellow falling-curtain boot animation, Curtain OS branding in *About tablet*, and TWRP recovery.
+      - name: Upload SM-T510 TWRP Recovery
+        uses: actions/upload-artifact@v4
+        with:
+          name: Curtain-OS-TWRP-SM-T510
+          path: ~/twrp/out/target/product/gta3xlwifi/recovery.img
 
-**❌ What Doesn't Work (Limitations):**
-* **Google Wallet & Strict Banking/Anti-Cheat Apps:** Fails Google Play Integrity by default due to the unlocked bootloader and test-key signing.
-* **Widevine L1 (HD Streaming):** Unlocking the bootloader permanently downgrades Widevine DRM to L3 (Netflix, Disney+, and Prime Video stream in SD 480p instead of 1080p).
-* **Samsung Proprietary Features:** Samsung Knox, Secure Folder, Samsung DeX, and Samsung Cloud do not exist in AOSP-based ROMs.
-* **Miracast / Wi-Fi Direct Casting:** Standard Chromecast works, but Miracast wireless display casting is unsupported.
+  # JOB 2: Build Curtain OS ROM (Standalone, No Built-in GApps) for SM-T510
+  build-rom:
+    if: github.event.inputs.build_target == 'sm-t510-only' || github.event.inputs.build_target == 'all'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Curtain OS Custom Assets
+        uses: actions/checkout@v4
 
----
+      - name: Free Up Disk Space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
+          docker system prune -af || true
 
-### Step 1: Prepare Files on Windows
-1. Download **`Curtain-OS-TWRP-SM-T510`** and **`Curtain-OS-ROM-SM-T510`** from the **Actions** tab (under **Artifacts** of a completed green workflow run).
-2. Extract `recovery.img` from the TWRP zip.
-3. Right-click `recovery.img` → **7-Zip** → **Add to archive...** → set **Archive format** to `tar` → click **OK** to create `recovery.tar`.
+      - name: Install Build Dependencies
+        run: |
+          sudo DEBIAN_FRONTEND=noninteractive apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git-core git-lfs gnupg flex bison build-essential zip curl zlib1g-dev \
+            libc6-dev-i386 x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev \
+            libxml2-utils xsltproc unzip fontconfig python3 python-is-python3 m4 cpio repo ccache
+          git lfs install
 
-### Step 2: Unlock the Bootloader
-1. On the tablet, go to **Settings → About tablet → Software information** and tap **Build number** 7 times.
-2. Open **Settings → Developer options**, connect to Wi-Fi, and turn ON **OEM unlocking**.
-3. Power off the tablet completely.
-4. Hold **Volume Up + Volume Down** while plugging the USB cable into your Windows PC.
-5. At the warning screen, **long-press Volume Up** for a few seconds, then press **Volume Up** once to confirm unlocking (the tablet will wipe and reboot).
+      - name: Configure Git
+        run: |
+          git config --global user.name "CurtainOS-Builder"
+          git config --global user.email "builder@curtainos.local"
+          git config --global color.ui false
 
-### 3. Flash TWRP via Odin
-1. Power off the tablet, hold **Volume Up + Volume Down** while plugging in USB, and press **Volume Up** once to enter **Download Mode**.
-2. Open **Odin3.exe** on Windows (confirm a blue `COM` box appears under **ID:COM**).
-3. Click the **Options** tab and **uncheck `Auto Reboot`**.
-4. Click **AP**, select your `recovery.tar` file, and click **Start** until it shows **PASS!**.
-5. Immediately hold **Power + Volume Down** (~7 seconds) until the screen goes black, then switch to holding **Power + Volume Up** until **TWRP** loads.
+      - name: Sync LineageOS & SM-T510 Trees
+        run: |
+          mkdir -p ~/curtain_rom && cd ~/curtain_rom
+          repo init --depth=1 --git-lfs -u "${GH}/LineageOS/android.git" -b lineage-19.1
+          repo sync -c --no-clone-bundle --no-tags -j$(nproc)
 
-### Step 4: Install Curtain OS in TWRP
-1. In TWRP, tap **Wipe → Format Data**, type `yes`, and confirm.
-2. Go back to TWRP's main menu and tap **Reboot → Recovery**.
-3. Copy your **Curtain OS `.zip`** file from Windows onto the tablet's **Internal Storage**.
-4. In TWRP, tap **Install**, select your **Curtain OS `.zip`**, and **Swipe to confirm Flash**.
-5. Tap **Reboot System** to boot into **Curtain OS**.
+          # Clone SM-T510 Device Tree & Kernel
+          git clone --depth=1 "${GH}/gta3xlwifi-dev/device_samsung_gta3xlwifi.git" -b lineage-19.1 device/samsung/gta3xlwifi
+          git clone --depth=1 "${GH}/gta3xlwifi-dev/android_kernel_gta3xlwifi.git" kernel/samsung/gta3xlwifi
+
+          # Clone gta3xlwifi Vendor Blobs into vendor/samsung/gta3xlwifi
+          git clone --depth=1 "${GH}/exynos5420/proprietary_vendor_samsung.git" /tmp/vendor_samsung
+          mkdir -p vendor/samsung
+          cp -r /tmp/vendor_samsung/gta3xlwifi vendor/samsung/gta3xlwifi
+          rm -rf /tmp/vendor_samsung
+
+          # Remove existing system/bpf and system/netd so vendorsetup.sh can clone the Exynos eBPF-patched versions
+          rm -rf system/bpf system/netd
+          bash device/samsung/gta3xlwifi/vendorsetup.sh
+
+          # Fix missing AndroidProducts.mk so lunch finds lineage_gta3xlwifi
+          cat << 'EOF' > device/samsung/gta3xlwifi/AndroidProducts.mk
+          PRODUCT_MAKEFILES := \
+              $(LOCAL_DIR)/lineage_gta3xlwifi.mk
+          COMMON_LUNCH_CHOICES := \
+              lineage_gta3xlwifi-userdebug \
+              lineage_gta3xlwifi-eng
+          EOF
+
+      - name: Apply Curtain OS Branding & Falling-Curtain Boot Animation
+        run: |
+          cd ~/curtain_rom
+          sed -i 's/LineageOS/Curtain OS/g' vendor/lineage/config/version.mk || true
+          mkdir -p vendor/lineage/bootanimation
+          if [ -f "$GITHUB_WORKSPACE/custom/bootanimation.zip" ]; then
+            cp "$GITHUB_WORKSPACE/custom/bootanimation.zip" vendor/lineage/bootanimation/bootanimation.zip
+          elif [ -f "$GITHUB_WORKSPACE/.github/workflows/custom/bootanimation.zip" ]; then
+            cp "$GITHUB_WORKSPACE/.github/workflows/custom/bootanimation.zip" vendor/lineage/bootanimation/bootanimation.zip
+          fi
+
+      - name: Compile Curtain OS ROM ZIP
+        run: |
+          cd ~/curtain_rom
+          source build/envsetup.sh
+          lunch lineage_gta3xlwifi-userdebug
+          mka bacon -j$(nproc)
+
+      - name: Upload Curtain OS ROM ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Curtain-OS-ROM-SM-T510
+          path: ~/curtain_rom/out/target/product/gta3xlwifi/lineage-*.zip
+
+  # JOB 3: Build x86_64 PC Emulator Images
+  build-emulator:
+    if: github.event.inputs.build_target == 'emulator-only' || github.event.inputs.build_target == 'all'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Curtain OS Custom Assets
+        uses: actions/checkout@v4
+
+      - name: Free Up Disk Space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
+          docker system prune -af || true
+
+      - name: Install Build Dependencies
+        run: |
+          sudo DEBIAN_FRONTEND=noninteractive apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git-core git-lfs gnupg flex bison build-essential zip curl zlib1g-dev \
+            libc6-dev-i386 x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev \
+            libxml2-utils xsltproc unzip fontconfig python3 python-is-python3 m4 cpio repo ccache
+          git lfs install
+
+      - name: Configure Git
+        run: |
+          git config --global user.name "CurtainOS-Builder"
+          git config --global user.email "builder@curtainos.local"
+          git config --global color.ui false
+
+      - name: Sync LineageOS Source for Emulator
+        run: |
+          mkdir -p ~/curtain_emu && cd ~/curtain_emu
+          repo init --depth=1 --git-lfs -u "${GH}/LineageOS/android.git" -b lineage-19.1
+          repo sync -c --no-clone-bundle --no-tags -j$(nproc)
+
+      - name: Apply Curtain OS Branding & Falling-Curtain Boot Animation
+        run: |
+          cd ~/curtain_emu
+          sed -i 's/LineageOS/Curtain OS/g' vendor/lineage/config/version.mk || true
+          mkdir -p vendor/lineage/bootanimation
+          if [ -f "$GITHUB_WORKSPACE/custom/bootanimation.zip" ]; then
+            cp "$GITHUB_WORKSPACE/custom/bootanimation.zip" vendor/lineage/bootanimation/bootanimation.zip
+          elif [ -f "$GITHUB_WORKSPACE/.github/workflows/custom/bootanimation.zip" ]; then
+            cp "$GITHUB_WORKSPACE/.github/workflows/custom/bootanimation.zip" vendor/lineage/bootanimation/bootanimation.zip
+          fi
+
+      - name: Compile x86_64 Emulator Images
+        run: |
+          cd ~/curtain_emu
+          source build/envsetup.sh
+          lunch lineage_x86_64-userdebug
+          mka systemimage vendorimage ramdisk -j$(nproc)
+
+      - name: Upload Windows Emulator Images
+        uses: actions/upload-artifact@v4
+        with:
+          name: Curtain-OS-Windows-Emulator-x86_64
+          path: |
+            ~/curtain_emu/out/target/product/generic_x86_64/system.img
+            ~/curtain_emu/out/target/product/generic_x86_64/vendor.img
+            ~/curtain_emu/out/target/product/generic_x86_64/ramdisk.img
+          if-no-files-found: warn
