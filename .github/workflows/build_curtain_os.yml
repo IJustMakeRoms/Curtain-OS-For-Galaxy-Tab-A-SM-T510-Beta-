@@ -112,9 +112,18 @@ jobs:
           cp -r /tmp/vendor_samsung/gta3xlwifi vendor/samsung/gta3xlwifi
           rm -rf /tmp/vendor_samsung
 
-          # Remove existing system/bpf and system/netd so vendorsetup.sh can clone the Exynos eBPF-patched versions
+          # Run vendorsetup.sh once for eBPF patches, then remove it so envsetup.sh doesn't re-run it
           rm -rf system/bpf system/netd
-          bash device/samsung/gta3xlwifi/vendorsetup.sh
+          bash device/samsung/gta3xlwifi/vendorsetup.sh || true
+          rm -f device/samsung/gta3xlwifi/vendorsetup.sh
+
+          # Ensure official LineageOS Exynos & Samsung HALs are cloned cleanly
+          git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung.git" -b lineage-19.1 hardware/samsung || true
+          git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung_slsi-linaro_config.git" -b lineage-19.1 hardware/samsung_slsi-linaro/config || true
+          git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung_slsi-linaro_exynos.git" -b lineage-19.1 hardware/samsung_slsi-linaro/exynos || true
+          git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung_slsi-linaro_exynos5.git" -b lineage-19.1 hardware/samsung_slsi-linaro/exynos5 || true
+          git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung_slsi-linaro_openmax.git" -b lineage-19.1 hardware/samsung_slsi-linaro/openmax || true
+          git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung_slsi-linaro_interfaces.git" -b lineage-19.1 hardware/samsung_slsi-linaro/interfaces || true
 
           # Fix missing AndroidProducts.mk so lunch finds lineage_gta3xlwifi
           cat << 'EOF' > device/samsung/gta3xlwifi/AndroidProducts.mk
@@ -210,3 +219,4 @@ jobs:
             ~/curtain_emu/out/target/product/generic_x86_64/vendor.img
             ~/curtain_emu/out/target/product/generic_x86_64/ramdisk.img
           if-no-files-found: warn
+
