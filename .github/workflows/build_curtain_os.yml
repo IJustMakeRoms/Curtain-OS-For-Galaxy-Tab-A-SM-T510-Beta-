@@ -112,12 +112,10 @@ jobs:
           cp -r /tmp/vendor_samsung/gta3xlwifi vendor/samsung/gta3xlwifi
           rm -rf /tmp/vendor_samsung
 
-          # Run vendorsetup.sh once for eBPF patches, then remove it so envsetup.sh doesn't re-run it
-          rm -rf system/bpf system/netd
-          bash device/samsung/gta3xlwifi/vendorsetup.sh || true
+          # Remove vendorsetup.sh so it does not wipe or overwrite working LineageOS system/netd or system/bpf
           rm -f device/samsung/gta3xlwifi/vendorsetup.sh
 
-          # Ensure official LineageOS Exynos & Samsung HALs are cloned cleanly
+          # Clone official LineageOS Exynos & Samsung HALs
           git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung.git" -b lineage-19.1 hardware/samsung || true
           git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung_slsi-linaro_config.git" -b lineage-19.1 hardware/samsung_slsi-linaro/config || true
           git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung_slsi-linaro_exynos.git" -b lineage-19.1 hardware/samsung_slsi-linaro/exynos || true
@@ -150,7 +148,7 @@ jobs:
           cd ~/curtain_rom
           source build/envsetup.sh
           lunch lineage_gta3xlwifi-userdebug
-          mka bacon -j$(nproc)
+          mka bacon -j4
 
       - name: Upload Curtain OS ROM ZIP
         uses: actions/upload-artifact@v4
@@ -208,7 +206,7 @@ jobs:
           cd ~/curtain_emu
           source build/envsetup.sh
           lunch lineage_x86_64-userdebug
-          mka systemimage vendorimage ramdisk -j$(nproc)
+          mka systemimage vendorimage ramdisk -j4
 
       - name: Upload Windows Emulator Images
         uses: actions/upload-artifact@v4
@@ -219,4 +217,3 @@ jobs:
             ~/curtain_emu/out/target/product/generic_x86_64/vendor.img
             ~/curtain_emu/out/target/product/generic_x86_64/ramdisk.img
           if-no-files-found: warn
-
