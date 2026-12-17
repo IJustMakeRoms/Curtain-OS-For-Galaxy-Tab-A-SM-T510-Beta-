@@ -33,14 +33,23 @@ jobs:
       - name: Checkout Curtain OS Custom Assets
         uses: actions/checkout@v4
 
+      # NOTE: "repo" was removed from the apt list. Ubuntu's packaged version is outdated.
       - name: Install Build Dependencies
         run: |
           sudo DEBIAN_FRONTEND=noninteractive apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             git-core git-lfs gnupg flex bison build-essential zip curl zlib1g-dev \
             libc6-dev-i386 x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev \
-            libxml2-utils xsltproc unzip fontconfig python3 python-is-python3 m4 cpio repo ccache
+            libxml2-utils xsltproc unzip fontconfig python3 python-is-python3 m4 cpio ccache
           git lfs install
+
+      - name: Install latest repo tool
+        run: |
+          mkdir -p ~/bin
+          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o ~/bin/repo
+          chmod a+x ~/bin/repo
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          ~/bin/repo --version
 
       - name: Configure Git
         run: |
@@ -83,14 +92,23 @@ jobs:
       - name: Checkout Curtain OS Custom Assets
         uses: actions/checkout@v4
 
+      # NOTE: "repo" was removed from the apt list. Ubuntu's packaged version is outdated.
       - name: Install Build Dependencies
         run: |
           sudo DEBIAN_FRONTEND=noninteractive apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             git-core git-lfs gnupg flex bison build-essential zip curl zlib1g-dev \
             libc6-dev-i386 x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev \
-            libxml2-utils xsltproc unzip fontconfig python3 python-is-python3 m4 cpio repo ccache imagemagick
+            libxml2-utils xsltproc unzip fontconfig python3 python-is-python3 m4 cpio ccache imagemagick
           git lfs install
+
+      - name: Install latest repo tool
+        run: |
+          mkdir -p ~/bin
+          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o ~/bin/repo
+          chmod a+x ~/bin/repo
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          ~/bin/repo --version
 
       - name: Configure Git
         run: |
@@ -101,6 +119,7 @@ jobs:
       - name: Sync LineageOS & SM-T510 Trees
         run: |
           mkdir -p ~/curtain_rom && cd ~/curtain_rom
+          which repo && repo --version
           repo init --depth=1 --git-lfs -u "${GH}/LineageOS/android.git" -b lineage-19.1
           repo sync -c --no-clone-bundle --no-tags -j$(nproc)
 
