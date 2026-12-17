@@ -23,14 +23,15 @@ jobs:
   build-twrp:
     if: github.event.inputs.build_target == 'sm-t510-only' || github.event.inputs.build_target == 'all'
     runs-on: ubuntu-latest
+    container:
+      image: ubuntu:22.04
     steps:
+      - name: Install Base Container Tools
+        run: |
+          apt-get update && apt-get install -y sudo curl ca-certificates git
+
       - name: Checkout Curtain OS Custom Assets
         uses: actions/checkout@v4
-
-      - name: Free Up Disk Space
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
-          docker system prune -af || true
 
       - name: Install Build Dependencies
         run: |
@@ -68,18 +69,19 @@ jobs:
           name: Curtain-OS-TWRP-SM-T510
           path: ~/twrp/out/target/product/gta3xlwifi/recovery.img
 
-  # JOB 2: Build Curtain OS ROM (Standalone, No Built-in GApps) for SM-T510
+  # JOB 2: Build Curtain OS ROM (Standalone, 3D Rounded Square Icons, Custom Wallpaper) for SM-T510
   build-rom:
     if: github.event.inputs.build_target == 'sm-t510-only' || github.event.inputs.build_target == 'all'
     runs-on: ubuntu-latest
+    container:
+      image: ubuntu:22.04
     steps:
+      - name: Install Base Container Tools
+        run: |
+          apt-get update && apt-get install -y sudo curl ca-certificates git
+
       - name: Checkout Curtain OS Custom Assets
         uses: actions/checkout@v4
-
-      - name: Free Up Disk Space
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
-          docker system prune -af || true
 
       - name: Install Build Dependencies
         run: |
@@ -87,7 +89,7 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             git-core git-lfs gnupg flex bison build-essential zip curl zlib1g-dev \
             libc6-dev-i386 x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev \
-            libxml2-utils xsltproc unzip fontconfig python3 python-is-python3 m4 cpio repo ccache
+            libxml2-utils xsltproc unzip fontconfig python3 python-is-python3 m4 cpio repo ccache imagemagick
           git lfs install
 
       - name: Configure Git
@@ -102,20 +104,16 @@ jobs:
           repo init --depth=1 --git-lfs -u "${GH}/LineageOS/android.git" -b lineage-19.1
           repo sync -c --no-clone-bundle --no-tags -j$(nproc)
 
-          # Clone SM-T510 Device Tree & Kernel
           git clone --depth=1 "${GH}/gta3xlwifi-dev/device_samsung_gta3xlwifi.git" -b lineage-19.1 device/samsung/gta3xlwifi
           git clone --depth=1 "${GH}/gta3xlwifi-dev/android_kernel_gta3xlwifi.git" kernel/samsung/gta3xlwifi
 
-          # Clone gta3xlwifi Vendor Blobs into vendor/samsung/gta3xlwifi
           git clone --depth=1 "${GH}/exynos5420/proprietary_vendor_samsung.git" /tmp/vendor_samsung
           mkdir -p vendor/samsung
           cp -r /tmp/vendor_samsung/gta3xlwifi vendor/samsung/gta3xlwifi
           rm -rf /tmp/vendor_samsung
 
-          # Remove vendorsetup.sh so it does not wipe or overwrite working LineageOS system/netd or system/bpf
           rm -f device/samsung/gta3xlwifi/vendorsetup.sh
 
-          # Clone official LineageOS Exynos & Samsung HALs
           git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung.git" -b lineage-19.1 hardware/samsung || true
           git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung_slsi-linaro_config.git" -b lineage-19.1 hardware/samsung_slsi-linaro/config || true
           git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung_slsi-linaro_exynos.git" -b lineage-19.1 hardware/samsung_slsi-linaro/exynos || true
@@ -123,7 +121,6 @@ jobs:
           git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung_slsi-linaro_openmax.git" -b lineage-19.1 hardware/samsung_slsi-linaro/openmax || true
           git clone --depth=1 "${GH}/LineageOS/android_hardware_samsung_slsi-linaro_interfaces.git" -b lineage-19.1 hardware/samsung_slsi-linaro/interfaces || true
 
-          # Fix missing AndroidProducts.mk so lunch finds lineage_gta3xlwifi
           cat << 'EOF' > device/samsung/gta3xlwifi/AndroidProducts.mk
           PRODUCT_MAKEFILES := \
               $(LOCAL_DIR)/lineage_gta3xlwifi.mk
@@ -132,10 +129,33 @@ jobs:
               lineage_gta3xlwifi-eng
           EOF
 
-      - name: Apply Curtain OS Branding & Falling-Curtain Boot Animation
+      - name: Apply Curtain OS Branding, 3D Icons, Wallpaper & Boot Animation
         run: |
           cd ~/curtain_rom
           sed -i 's/LineageOS/Curtain OS/g' vendor/lineage/config/version.mk || true
+
+          ICON_MASK="M 50,0 L 76,0 C 92,0 100,8 100,24 L 100,76 C 100,92 92,100 76,100 L 24,100 C 8,100 0,92 0,76 L 0,24 C 0,8 8,0 24,0 Z"
+          sed -i "s|<string name=\"config_icon_mask\" translatable=\"false\">.*</string>|<string name=\"config_icon_mask\" translatable=\"false\">${ICON_MASK}</string>|g" \
+            frameworks/base/core/res/res/values/config.xml
+
+          find packages/apps -type f \( -name "ic_launcher.png" -o -name "ic_launcher_foreground.png" \) | while read -r icon; do
+            W=$(identify -format "%w" "$icon" 2>/dev/null || echo 0)
+            if [ "$W" -ge 72 ]; then
+              BEVEL=$((W / 14))
+              [ "$BEVEL" -lt 4 ] && BEVEL=4
+              convert "$icon" \
+                \( +clone -alpha extract -blur 0x${BEVEL} -shade 135x45 -normalize -sigmoidal-contrast 5,50% \) \
+                -compose HardLight -composite \
+                \( +clone -background black -shadow 65x${BEVEL}+0+${BEVEL} \) \
+                +swap -background none -layers merge +repage \
+                -resize "${W}x${W}!" "$icon" || true
+            fi
+          done
+
+          convert -size 1920x1920 xc:"#121212" -gravity center -fill "#FFFFFF" -pointsize 72 -annotate 0 "Change This Via Settings" /tmp/curtain_wallpaper.jpg
+          find frameworks/base/core/res vendor/lineage -name "default_wallpaper.*" -exec cp /tmp/curtain_wallpaper.jpg {} \;
+          rm -f /tmp/curtain_wallpaper.jpg
+
           mkdir -p vendor/lineage/bootanimation
           if [ -f "$GITHUB_WORKSPACE/custom/bootanimation.zip" ]; then
             cp "$GITHUB_WORKSPACE/custom/bootanimation.zip" vendor/lineage/bootanimation/bootanimation.zip
@@ -156,18 +176,20 @@ jobs:
           name: Curtain-OS-ROM-SM-T510
           path: ~/curtain_rom/out/target/product/gta3xlwifi/lineage-*.zip
 
+
   # JOB 3: Build x86_64 PC Emulator Images
   build-emulator:
     if: github.event.inputs.build_target == 'emulator-only' || github.event.inputs.build_target == 'all'
     runs-on: ubuntu-latest
+    container:
+      image: ubuntu:22.04
     steps:
+      - name: Install Base Container Tools
+        run: |
+          apt-get update && apt-get install -y sudo curl ca-certificates git
+
       - name: Checkout Curtain OS Custom Assets
         uses: actions/checkout@v4
-
-      - name: Free Up Disk Space
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
-          docker system prune -af || true
 
       - name: Install Build Dependencies
         run: |
@@ -175,7 +197,7 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             git-core git-lfs gnupg flex bison build-essential zip curl zlib1g-dev \
             libc6-dev-i386 x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev \
-            libxml2-utils xsltproc unzip fontconfig python3 python-is-python3 m4 cpio repo ccache
+            libxml2-utils xsltproc unzip fontconfig python3 python-is-python3 m4 cpio repo ccache imagemagick
           git lfs install
 
       - name: Configure Git
@@ -190,10 +212,33 @@ jobs:
           repo init --depth=1 --git-lfs -u "${GH}/LineageOS/android.git" -b lineage-19.1
           repo sync -c --no-clone-bundle --no-tags -j$(nproc)
 
-      - name: Apply Curtain OS Branding & Falling-Curtain Boot Animation
+      - name: Apply Curtain OS Branding, 3D Icons, Wallpaper & Boot Animation
         run: |
           cd ~/curtain_emu
           sed -i 's/LineageOS/Curtain OS/g' vendor/lineage/config/version.mk || true
+
+          ICON_MASK="M 50,0 L 76,0 C 92,0 100,8 100,24 L 100,76 C 100,92 92,100 76,100 L 24,100 C 8,100 0,92 0,76 L 0,24 C 0,8 8,0 24,0 Z"
+          sed -i "s|<string name=\"config_icon_mask\" translatable=\"false\">.*</string>|<string name=\"config_icon_mask\" translatable=\"false\">${ICON_MASK}</string>|g" \
+            frameworks/base/core/res/res/values/config.xml
+
+          find packages/apps -type f \( -name "ic_launcher.png" -o -name "ic_launcher_foreground.png" \) | while read -r icon; do
+            W=$(identify -format "%w" "$icon" 2>/dev/null || echo 0)
+            if [ "$W" -ge 72 ]; then
+              BEVEL=$((W / 14))
+              [ "$BEVEL" -lt 4 ] && BEVEL=4
+              convert "$icon" \
+                \( +clone -alpha extract -blur 0x${BEVEL} -shade 135x45 -normalize -sigmoidal-contrast 5,50% \) \
+                -compose HardLight -composite \
+                \( +clone -background black -shadow 65x${BEVEL}+0+${BEVEL} \) \
+                +swap -background none -layers merge +repage \
+                -resize "${W}x${W}!" "$icon" || true
+            fi
+          done
+
+          convert -size 1920x1920 xc:"#121212" -gravity center -fill "#FFFFFF" -pointsize 72 -annotate 0 "Change This Via Settings" /tmp/curtain_wallpaper.jpg
+          find frameworks/base/core/res vendor/lineage -name "default_wallpaper.*" -exec cp /tmp/curtain_wallpaper.jpg {} \;
+          rm -f /tmp/curtain_wallpaper.jpg
+
           mkdir -p vendor/lineage/bootanimation
           if [ -f "$GITHUB_WORKSPACE/custom/bootanimation.zip" ]; then
             cp "$GITHUB_WORKSPACE/custom/bootanimation.zip" vendor/lineage/bootanimation/bootanimation.zip
